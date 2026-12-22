@@ -33,7 +33,8 @@ h2{font-size:18px;margin-top:28px}
 <label>Login (optional)</label><input id="el" autocapitalize="off" autocorrect="off">
 <label>Neues Passwort (leer = unverändert)</label><input id="ew" type="password">
 <div id="efbs"></div>
-<button class="s" style="margin-top:14px" onclick="addFb('efbs')">＋ Fallback (URL + MAC)</button>
+<button class="s" style="margin-top:14px" onclick="addFb('efbs','','',1)">＋ Weitere MAC (gleicher Server)</button>
+<button class="s" style="margin-top:10px" onclick="addFb('efbs')">＋ Fallback (anderer Server, URL + MAC)</button>
 <button onclick="saveEdit()">Speichern</button>
 <button class="s" style="margin-top:10px" onclick="closeEdit()">Abbrechen</button>
 <hr style="border:0;border-top:1px solid #333;margin:28px 0"></div>
@@ -44,12 +45,13 @@ h2{font-size:18px;margin-top:28px}
 <label>Login (optional)</label><input id="l" autocapitalize="off" autocorrect="off">
 <label>Passwort (optional)</label><input id="w" type="password">
 <div id="fbs"></div>
-<button class="s" style="margin-top:14px" onclick="addFb()">＋ Fallback (URL + MAC)</button>
+<button class="s" style="margin-top:14px" onclick="addFb('fbs','','',1)">＋ Weitere MAC (gleicher Server)</button>
+<button class="s" style="margin-top:10px" onclick="addFb()">＋ Fallback (anderer Server, URL + MAC)</button>
 <button onclick="add()">Portal hinzufügen</button>
 <p style="margin-top:28px"><a href="#" style="color:#b0b7bf" onclick="logout();return false">Anderen Code verwenden</a></p>
 </div>
 <script>
-const RELAY='https://ntfy.sh',E=new TextEncoder(),D=new TextDecoder();
+const RELAY='https://lively-forest-0c63.ging-sonde-0p.workers.dev',E=new TextEncoder(),D=new TextDecoder();
 let topic='',K=null,busy=false;
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -72,9 +74,15 @@ async function seal(o){
 async function open(s){
   try{const a=unb64(s);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},K,a.slice(12));return JSON.parse(D.decode(pt));}catch(e){return null;}
 }
+async function probe(){
+  try{const r=await fetch(RELAY+'/');return 'Relay-Adresse erreichbar (HTTP '+r.status+'), nur das Senden wird blockiert.';}
+  catch(e){return 'Relay-Adresse nicht erreichbar.';}
+}
 async function call(o){
   o.n=Math.random().toString(36).slice(2)+Date.now().toString(36);
-  const r=await fetch(RELAY+'/'+topic+'c',{method:'POST',body:await seal(o)});
+  let r;
+  try{r=await fetch(RELAY+'/'+topic+'c',{method:'POST',body:await seal(o)});}
+  catch(e){throw new Error('Senden fehlgeschlagen ('+e.message+'). '+await probe());}
   if(!r.ok)throw new Error('Relay-Fehler '+r.status);
   for(let i=0;i<14;i++){
     await sleep(2000);
@@ -131,7 +139,7 @@ async function openEdit(x){
   if(!p||!p.ok||!p.p)return;
   const q=p.p;editId=q.id;
   $('en').value=q.name;$('eu').value=q.url;$('em').value=q.mac;$('el').value=q.login;$('ew').value='';
-  $('efbs').innerHTML='';(q.fb||[]).forEach(f=>addFb('efbs',f.url,f.mac));
+  $('efbs').innerHTML='';(q.fb||[]).forEach(f=>addFb('efbs',f.url,f.mac,f.url===q.url));
   $('ed').style.display='block';$('ed').scrollIntoView({behavior:'smooth'});
 }
 function closeEdit(){editId='';$('ed').style.display='none';}
@@ -139,12 +147,17 @@ async function saveEdit(){
   const p=await run({op:'edit',id:editId,name:$('en').value.trim(),url:$('eu').value.trim(),mac:$('em').value.trim(),login:$('el').value.trim(),password:$('ew').value,fb:fbVals('efbs')},'Gespeichert');
   if(p&&p.ok)closeEdit();
 }
-function addFb(t,u,m){
+function addFb(t,u,m,same){
   const d=$(t||'fbs'),i=d.children.length,w=document.createElement('div');
-  w.innerHTML='<label>Fallback '+(i+1)+': URL (leer = wie oben)</label><input class="fu" autocapitalize="off" autocorrect="off"><label>Fallback '+(i+1)+': MAC (leer = wie oben)</label><input class="fm" autocapitalize="characters" autocorrect="off">';
+  if(same){
+    w.innerHTML='<label>Weitere MAC '+(i+1)+' (gleicher Server wie oben)</label><input class="fu" type="hidden"><input class="fm" autocapitalize="characters" autocorrect="off">';
+  }else{
+    w.innerHTML='<label>Fallback '+(i+1)+': URL (leer = wie oben)</label><input class="fu" autocapitalize="off" autocorrect="off"><label>Fallback '+(i+1)+': MAC (leer = wie oben)</label><input class="fm" autocapitalize="characters" autocorrect="off">';
+  }
   d.appendChild(w);
-  if(u)w.querySelector('.fu').value=u;
+  if(u&&!same)w.querySelector('.fu').value=u;
   if(m)w.querySelector('.fm').value=m;
+  if(!m)w.querySelector('.fm').focus();
 }
 function logout(){try{localStorage.removeItem('tt');}catch(e){}location.hash='';location.reload();}
 (function(){
@@ -152,4 +165,4 @@ function logout(){try{localStorage.removeItem('tt');}catch(e){}location.hash='';
   if(!c){try{c=localStorage.getItem('tt')||'';}catch(e){}}
   if(c){$('code').value=c;connect();}
 })();
-</script></body></html>
+</script><p style="color:#555;font-size:12px;margin-top:30px">Seite 6.18b</p></body></html>
