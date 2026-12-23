@@ -48,6 +48,12 @@ h2{font-size:18px;margin-top:28px}
 <button class="s" style="margin-top:14px" onclick="addFb('fbs','','',1)">＋ Weitere MAC (gleicher Server)</button>
 <button class="s" style="margin-top:10px" onclick="addFb()">＋ Fallback (anderer Server, URL + MAC)</button>
 <button onclick="add()">Portal hinzufügen</button>
+<hr style="border:0;border-top:1px solid #333;margin:28px 0">
+<h2>VPN (WireGuard)</h2><div id="vpn"></div>
+<label>Neue Konfiguration: Datei (.conf)</label><input type="file" id="vf">
+<label>oder Text der Konfiguration einfügen</label>
+<textarea id="vt" rows="5" autocapitalize="off" autocorrect="off" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #333;background:#16161d;color:#fff;font-size:14px"></textarea>
+<button onclick="vpnAdd()">VPN-Konfiguration an die Box senden</button>
 <p style="margin-top:28px"><a href="#" style="color:#b0b7bf" onclick="logout();return false">Anderen Code verwenden</a></p>
 </div>
 <script>
@@ -98,7 +104,27 @@ async function call(o){
   }
   throw new Error('Keine Antwort von der Box. Läuft Tom’s TV und ist der Fernzugriff eingeschaltet?');
 }
+function renderVpn(v){
+  const e=$('vpn');e.innerHTML='';if(!v)return;
+  const t=document.createElement('div');t.className='p';const i=document.createElement('div');
+  const a=document.createElement('b');a.textContent='VPN: '+(v.on?'an':'aus')+'  ·  '+(v.has?v.status:'keine Konfiguration');
+  const s=document.createElement('small');s.textContent=v.has?('Server: '+v.list.map(n=>(n===v.active?'▶ ':'')+n).join(',  ')):'Noch keine Konfiguration gesendet';
+  i.appendChild(a);i.appendChild(s);t.appendChild(i);e.appendChild(t);
+  if(!v.has)return;
+  const bt=(txt,f)=>{const b=document.createElement('button');b.className='s';b.style.marginTop='8px';b.textContent=txt;b.onclick=f;e.appendChild(b);};
+  bt('VPN '+(v.on?'ausschalten':'einschalten'),()=>run({op:'vpn_on',on:!v.on},''));
+  if(v.list.length>1)bt('Nächster Server',()=>run({op:'vpn_next'},''));
+  bt('Aktiven Server löschen',()=>{if(confirm('Aktiven Server wirklich löschen?'))run({op:'vpn_del'},'');});
+}
+async function vpnAdd(){
+  const f=$('vf').files[0];let text=$('vt').value,name='';
+  if(f){name=f.name;text=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsText(f);});}
+  if(!text.trim()){say('Bitte eine Datei wählen oder den Text einfügen.','err');return;}
+  const p=await run({op:'vpn_add',name:name,text:text},'Gesendet');
+  if(p&&p.ok){$('vt').value='';$('vf').value='';}
+}
 function render(p){
+  renderVpn(p.vpn);
   const l=$('list');l.innerHTML='';
   if(!p.portals||!p.portals.length){l.textContent='Keine Portale.';return;}
   p.portals.forEach(x=>{
@@ -165,4 +191,4 @@ function logout(){try{localStorage.removeItem('tt');}catch(e){}location.hash='';
   if(!c){try{c=localStorage.getItem('tt')||'';}catch(e){}}
   if(c){$('code').value=c;connect();}
 })();
-</script><p style="color:#555;font-size:12px;margin-top:30px">Seite 6.18b</p></body></html>
+</script><p style="color:#555;font-size:12px;margin-top:30px">Seite 6.24</p></body></html>
